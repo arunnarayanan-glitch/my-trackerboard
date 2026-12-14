@@ -1597,6 +1597,12 @@ th[aria-sort="ascending"] .sort-glyph, th[aria-sort="descending"] .sort-glyph{ c
 .info-popover-trigger{ display:inline-flex; align-items:center; justify-content:center; width:18px; height:18px; padding:0; background:transparent; border:0; border-radius:50%; color:var(--muted); cursor:pointer; line-height:1; }
 .info-popover-trigger:hover{ color:var(--navy2); background:var(--blue-soft); }
 .info-popover{ display:none; position:absolute; z-index:var(--z-popover); top:130%; left:0; width:max-content; min-width:200px; max-width:280px; padding:10px 12px; background:var(--white); border:1px solid var(--line); box-shadow:var(--shadow-sm); font-size:var(--text-sm); font-weight:400; text-align:left; }
+#encounterConfigList .cs-tag{ flex:0 1 auto; min-width:0; }
+#encounterConfigList .cs-tag-more{ flex:0 0 auto; }
+#encounterConfigList .cs-tag-text{ overflow:hidden; text-overflow:ellipsis; min-width:0; }
+.field label .info-popover-wrap{ margin-top:-4px; margin-bottom:-4px; }
+.field label .info-popover{ left:calc(100% + 8px); right:auto; top:-6px; transform:none; width:220px; min-width:0; max-width:220px; margin:0; box-sizing:border-box; white-space:normal; }
+.field label .info-popover.flip{ left:auto; right:calc(100% + 8px); }
 .info-popover.wide{ max-width:620px; min-width:460px; }
 .info-popover.right{ left:auto; right:0; }
 .col-capabilities .info-popover{ white-space:normal; width:280px; }
@@ -2154,7 +2160,6 @@ button:focus-visible {
     <div class="modal-head"><h2 id="reviewModalTitle">Review trackerboard</h2><button class="icon-btn" type="button" onclick="closeReviewModal()" aria-label="Close"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2.146 2.854a.5.5 0 1 1 .708-.708L8 7.293l5.146-5.147a.5.5 0 0 1 .708.708L8.707 8l5.147 5.146a.5.5 0 0 1-.708.708L8 8.707l-5.146 5.147a.5.5 0 0 1-.708-.708L7.293 8 2.146 2.854z"/></svg></button></div>
     <div class="modal-body" id="reviewModalBody" tabindex="0" role="region" aria-label="Trackerboard summary"></div>
     <div class="modal-foot">
-      <span class="review-foot-note">The board becomes available to permitted users immediately.</span>
       <button class="btn" type="button" onclick="closeReviewModal()">Back to editing</button>
       <button class="btn primary" type="button" onclick="confirmReviewActivate()">Activate trackerboard</button>
     </div>
@@ -2269,19 +2274,22 @@ button:focus-visible {
     columnSubOptions = data && data.columnSubOptions ? JSON.parse(JSON.stringify(data.columnSubOptions)) : {};
     document.getElementById('columnSearchInput').value = '';
     document.getElementById('inlineColumnLimit').value = data && data.inlineColumnLimit ? data.inlineColumnLimit : 5;
-    renderColumnLibrary();
     filtersSectionEnabled = data && data.filters ? !!data.filters.enabled : false;
     filterColumnKeys = data && data.filters && data.filters.columns ? data.filters.columns.slice() : [];
     renderFilterColumnSelect();
     syncFiltersSectionToggle();
     preferenceCard = !!(data && data.boardBehavior && data.boardBehavior.preferenceCard);
     encounterFromRecord(data && data.encounterCreation);
+    renderColumnLibrary();
     syncPreferenceCard();
     if(data && data.actions){
-      var enabledActionKeys = Object.keys(data.actions).filter(function(k){ return data.actions[k]; });
+      var migAction = function(k){ return (k === 'encounterNote' || k === 'addEncounter') ? 'encounters' : k; };
+      var uniq = function(list){ return list.filter(function(k, n){ return list.indexOf(k) === n; }); };
+      var enabledActionKeys = uniq(Object.keys(data.actions).filter(function(k){ return data.actions[k]; }).map(migAction));
+      if(enabledActionKeys.indexOf('encounters') === -1) enabledActionKeys.push('encounters');
       // Prefer the saved order; fall back to library order for keys an older record (saved
       // before ordering existed) doesn't have position data for.
-      selectedActions = (data.actionOrder || ACTION_LIBRARY.map(function(a){ return a.key; })).filter(function(k){ return enabledActionKeys.indexOf(k) > -1; });
+      selectedActions = uniq((data.actionOrder || ACTION_LIBRARY.map(function(a){ return a.key; })).map(migAction)).filter(function(k){ return enabledActionKeys.indexOf(k) > -1; });
       enabledActionKeys.forEach(function(k){ if(selectedActions.indexOf(k) === -1) selectedActions.push(k); });
     } else {
       selectedActions = ACTION_LIBRARY.filter(function(a){ return DEFAULT_ACTION_STATE[a.key]; }).map(function(a){ return a.key; });
@@ -2412,7 +2420,7 @@ button:focus-visible {
     var issues = [];
     if(!t.name || !t.name.trim()) issues.push('a board name');
     if(!t.careSettings || !t.careSettings.length) issues.push('at least one care setting');
-    if(t.encounterCreation && (t.careSettings || []).some(function(cs){ var c = t.encounterCreation.perCS[cs]; return c && ((c.autoEncounter && !c.triggers.length) || (c.rules && (!(Number(c.autoRemoveDuration.value) > 0) || !c.autoRemovalTriggers.length))); })) issues.push('encounter settings for every care setting');
+    if(t.encounterCreation && (t.careSettings || []).some(function(cs){ var c = t.encounterCreation.perCS[cs]; return c && ((c.rules && (!(Number(c.autoRemoveDuration.value) > 0) || !c.autoRemovalTriggers.length))); })) issues.push('encounter settings for every care setting');
     if(t.statuses){
       if(t.statuses.length < 3) issues.push('at least one status besides Starting and Completion');
       var lastSt = t.statuses[t.statuses.length-1];
@@ -2748,8 +2756,24 @@ button:focus-visible {
     if(readiness && readiness.warnings && readiness.warnings.length){
       out += '<div class="rv-warn"><strong>Worth a look before activating</strong><ul>'+readiness.warnings.map(function(w){ return '<li>'+reviewEsc(w)+'</li>'; }).join('')+'</ul></div>';
     }
-    var careNames = (record.careSettings || []).map(function(sn){ var rec = careSettingRecord(sn); return rec ? rec.name : sn; });
-    out += '<div class="rv-summary"><div class="rv-sum-main"><div class="rv-sum-label">Board name</div><div class="rv-sum-name">'+reviewEsc(record.name)+'</div></div><div class="rv-sum-care"><div class="rv-sum-label">Care settings ('+careNames.length+')</div>'+reviewTags(careNames)+'</div></div>';
+
+    var ecPer = (record.encounterCreation && record.encounterCreation.perCS) || {};
+    var csRows = '';
+    var line = function(t){ return '<div style="margin-top:4px;color:var(--muted);">' + t + '</div>'; };
+    (record.careSettings || []).forEach(function(cs){
+      var c = ecPer[cs]; if(!c) return;
+      var rec = careSettingRecord(cs);
+      var auto = line('Triggers: ' + (c.triggers.length ? reviewEsc(c.triggers.map(encounterTriggerLabel).join(', ')) : 'None'));
+      auto += line('Visit category: ' + reviewEsc(c.visitCategory || 'None'));
+      auto += line('Preliminary assessments: ' + ((c.assessments || []).length ? reviewEsc(c.assessments.join(', ')) : 'None'));
+      var rules = reviewOnOff(!!c.rules);
+      if(c.rules){
+        rules += line('Auto remove after: ' + reviewEsc(c.autoRemoveDuration.value + ' ' + c.autoRemoveDuration.unit));
+        rules += line('Auto remove triggers: ' + reviewEsc(c.autoRemovalTriggers.map(function(k){ var o = AUTO_REMOVAL_TRIGGERS.find(function(x){ return x.key === k; }); return o ? o.label : k; }).join(', ')));
+      }
+      csRows += '<tr style="vertical-align:top;"><td><strong>' + reviewEsc(rec ? rec.name : cs) + '</strong></td><td>' + auto + '</td><td>' + rules + '</td></tr>';
+    });
+    out += reviewSection('Care settings', (record.careSettings || []).length + ' selected', '<table class="rv-table"><thead><tr><th>Care setting</th><th>Encounter creation</th><th>Context rules</th></tr></thead><tbody>' + csRows + '</tbody></table>', true);
 
     var sts = record.statuses || [];
     var nameById = {}; sts.forEach(function(x){ nameById[x.id] = x.name; });
@@ -2770,21 +2794,7 @@ button:focus-visible {
     var wLabels = wKeys.map(function(k){ var w = widgetByKey(k); return w ? w.label : k; });
     var spOn = !!(record.widgets && record.widgets.sidePanelEnabled);
     var spLabels = ((record.widgets && record.widgets.sidePanelSections) || []).map(function(k){ var x = sidePanelSectionByKey(k); return x ? x.label : k; });
-    out += reviewSection('Widgets', wKeys.length+' of '+WIDGET_SLOT_LIMIT, reviewRow('Shown on the board', reviewTags(wLabels)) + reviewRow('Side panel', reviewOnOff(spOn) + (spOn ? reviewTags(spLabels) : '')));
-
-    var bb = record.boardBehavior || {};
-    out += reviewSection('Board behavior', '', '<div class="rv-rows">'+
-      reviewRow('Preference cards', reviewOnOff(!!bb.preferenceCard))+'</div>');
-
-    var ecPer = (record.encounterCreation && record.encounterCreation.perCS) || {};
-    var ecInner = '';
-    (record.careSettings || []).forEach(function(cs){
-      var c = ecPer[cs]; if(!c) return;
-      var autoPart = c.autoEncounter ? reviewTags(c.triggers.map(encounterTriggerLabel)) + ' <span class="rv-sub">' + reviewEsc(c.visitCategory || 'No visit category') + ' · ' + ((c.assessments || []).length ? reviewEsc(c.assessments.join(', ')) : 'No preliminary assessments') + '</span>' : '<span class="rv-sub">Automatic encounter creation off</span>';
-      var rulesPart = c.rules ? '<span class="rv-sub">Auto remove after ' + reviewEsc(c.autoRemoveDuration.value + ' ' + c.autoRemoveDuration.unit) + ' · ' + reviewEsc(c.autoRemovalTriggers.map(function(k){ var o = AUTO_REMOVAL_TRIGGERS.find(function(x){ return x.key === k; }); return o ? o.label : k; }).join(', ')) + '</span>' : '<span class="rv-sub">Context rules off</span>';
-      ecInner += reviewRow(reviewEsc(cs), autoPart + '<br>' + rulesPart);
-    });
-    out += reviewSection('Encounter creation', '', '<div class="rv-rows">' + ecInner + '</div>');
+    out += reviewSection('Widgets and side panel', wKeys.length+' of '+WIDGET_SLOT_LIMIT, reviewRow('Shown on the board', reviewTags(wLabels)) + reviewRow('Side panel', reviewOnOff(spOn) + (spOn ? reviewTags(spLabels) : '')));
 
     var colLimit = record.inlineColumnLimit || 5;
     var colLabels = (record.columns || []).map(function(k){ var c = columnByKey(k); return c ? c.label : k; });
@@ -2804,10 +2814,15 @@ button:focus-visible {
       reviewRow('Overflow menu actions', reviewTags(actLabels.slice(actLimit))) +
       reviewRow('Signals', reviewOnOff(sigOn) + (sigOn ? reviewTags(sigLabels) : '')) +
       reviewRow('Filters', reviewOnOff(!!flt.enabled) + (flt.enabled ? reviewTags(fltLabels) : '')), true);
+    var bb = record.boardBehavior || {};
+    out += reviewSection('Board behavior', '', '<div class="rv-rows">'+
+      reviewRow('Preference cards', reviewOnOff(!!bb.preferenceCard))+'</div>');
+
     return out;
   }
   function openReviewModal(record, readiness, onConfirm){
     reviewActivateCallback = onConfirm;
+    document.getElementById('reviewModalTitle').textContent = 'Review ' + (record.name || 'trackerboard');
     document.getElementById('reviewModalBody').innerHTML = renderReviewBody(record, readiness);
     document.getElementById('reviewModalBody').scrollTop = 0;
     showModalBackdrop('reviewModalBackdrop');
@@ -2914,7 +2929,7 @@ button:focus-visible {
     { id:'seed_or_post', name:'Post OR', groupOf:'OR', groupName:'Post OR', allowExit:false, allowedNext:['seed_b'], enableTimer:false, timerValue:'', timerUnit:'minutes' },
     { id:'seed_b', name:'Completion', allowExit:false, allowedNext:[], enableTimer:false, timerValue:'', timerUnit:'minutes', completionForm:'Standard completion form', showCompletedInfo:false, completionActionName:'Discharge' }
   ];
-  var SEED_ACTIONS = { statusChange:true, encounterNote:true, specimenCollection:true, cardexAlerts:true, referral:true, intakeForm:true, documents:true, payment:true, pastVisits:true, visitSummary:true, patientDemographics:true };
+  var SEED_ACTIONS = { statusChange:true, encounters:true, specimenCollection:true, cardexAlerts:true, referral:true, intakeForm:true, documents:true, payment:true, pastVisits:true, visitSummary:true, patientDemographics:true };
 
   var TRACKERBOARDS = [
     // Endoscopy is Draft and was never activated — deliberately left with no widgets configured
@@ -3630,12 +3645,16 @@ button:focus-visible {
     // Drop any selected keys no longer eligible for the current Care Setting.
     var eligibleKeys = columnsForCareSetting().map(function(c){ return c.key; });
     selectedColumns = selectedColumns.filter(function(k){ return eligibleKeys.indexOf(k) > -1; });
+    var paOn = hasPreliminaryAssessments();
+    var paIdx = selectedColumns.indexOf(PRELIMINARY_COLUMN_KEY);
+    if(!paOn && paIdx > -1) selectedColumns.splice(paIdx, 1);
+    if(paOn && paIdx === -1 && eligibleKeys.indexOf(PRELIMINARY_COLUMN_KEY) > -1) selectedColumns.push(PRELIMINARY_COLUMN_KEY);
     var xferOn = transferIsOn();
     var xferIdx = selectedColumns.indexOf(TRANSFER_ONLY_COLUMN_KEY);
     if(xferOn && xferIdx === -1) selectedColumns.push(TRANSFER_ONLY_COLUMN_KEY);
     if(!xferOn && xferIdx > -1) selectedColumns.splice(xferIdx, 1);
 
-    var available = columnsForCareSetting().filter(function(c){ return !c.locked && (xferOn || c.key !== TRANSFER_ONLY_COLUMN_KEY); });
+    var available = columnsForCareSetting().filter(function(c){ return !c.locked && (xferOn || c.key !== TRANSFER_ONLY_COLUMN_KEY) && (paOn || c.key !== PRELIMINARY_COLUMN_KEY); });
     var query = (document.getElementById('columnSearchInput').value || '').toLowerCase();
     var filtered = available.filter(function(c){
       return !query || c.label.toLowerCase().indexOf(query) > -1;
@@ -3679,7 +3698,7 @@ button:focus-visible {
       // Capability zone only renders once the column is checked on — an unchecked Provider/Nurse
       // row shows no Single/Multi choice to make, since there's nothing yet to configure.
       var capZone = checked ? columnCapabilityZoneHtml(c) : '<span class="col-capabilities"></span>';
-      return divider + '<label class="col-row" ondragover="onReorderDragOver(event,\'column\')" ondragleave="onReorderDragLeave(event)" ondrop="onReorderDrop(event,\'column\',\''+c.key+'\')">'+dragHandle+'<input type="checkbox"'+(checked?' checked':'')+(isXfer?' disabled':'')+' onchange="toggleColumnSelected(\''+c.key+'\', this.checked)"> <span class="col-name">'+c.label+'</span>'+capZone+positionTag+'</label>';
+      return divider + '<label class="col-row" ondragover="onReorderDragOver(event,\'column\')" ondragleave="onReorderDragLeave(event)" ondrop="onReorderDrop(event,\'column\',\''+c.key+'\')">'+dragHandle+'<input type="checkbox"'+(checked?' checked':'')+(isXfer||(paOn && c.key === PRELIMINARY_COLUMN_KEY)?' disabled':'')+' onchange="toggleColumnSelected(\''+c.key+'\', this.checked)"> <span class="col-name">'+c.label+'</span>'+capZone+positionTag+'</label>';
     }).join('') : '<p class="muted" style="padding:8px;">No matching columns</p>';
 
     list.innerHTML = lockedHtml + rowsHtml;
@@ -3705,8 +3724,7 @@ button:focus-visible {
      ========================================================================== */
   var ACTION_LIBRARY = [
     { key:'statusChange', label:'Status change', category:'Workflow', icon:'arrow-repeat' },
-    { key:'encounterNote', label:'Encounter note', category:'Clinical', icon:'journal-text' },
-    { key:'addEncounter', label:'Add encounter', category:'Workflow', icon:'clipboard-plus' },
+    { key:'encounters', label:'Encounters', category:'Clinical', icon:'journal-text', locked:true },
     { key:'addChild', label:'Add child', category:'Workflow', icon:'people', auto:'maternity' },
     { key:'specimenCollection', label:'Specimen collection', category:'Clinical', icon:'droplet' },
     { key:'cardexAlerts', label:'Cardex alerts', category:'Clinical', icon:'card-checklist' },
@@ -3754,7 +3772,7 @@ button:focus-visible {
     return '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">'+d+'</svg>';
   }
   var ACTION_CATEGORY_ORDER = ['Workflow','Clinical','Coordination','Administrative'];
-  var DEFAULT_ACTION_STATE = { statusChange:true, encounterNote:true, specimenCollection:true, cardexAlerts:true, referral:true, intakeForm:true, documents:true, payment:true, pastVisits:true, visitSummary:true, patientDemographics:true };
+  var DEFAULT_ACTION_STATE = { statusChange:true, encounters:true, specimenCollection:true, cardexAlerts:true, referral:true, intakeForm:true, documents:true, payment:true, pastVisits:true, visitSummary:true, patientDemographics:true };
   function actionByKey(key){ return ACTION_LIBRARY.find(function(a){ return a.key === key; }); }
   // selectedActions is the ordered source of truth (same pattern as selectedColumns): position
   // in this array IS the inline/overflow order. Previously that order was just a byproduct of
@@ -3786,6 +3804,7 @@ button:focus-visible {
   }
 
   function toggleActionSelected(key, checked){
+    if(key === 'encounters') checked = true;
     var pos = selectedActions.indexOf(key);
     if(checked && pos===-1) selectedActions.push(key);
     if(!checked && pos>-1) selectedActions.splice(pos,1);
@@ -3802,6 +3821,8 @@ button:focus-visible {
     // off, since a board with no way to change status has no way to move patients through the
     // workflow. Excluded from the normal searchable/sortable/draggable list below.
     if(selectedActions.indexOf('statusChange') === -1) selectedActions.unshift('statusChange');
+    if(selectedActions.indexOf('encounters') === -1) selectedActions.splice(1, 0, 'encounters');
+    syncActionLibraryState();
     var statusChangeAction = actionByKey('statusChange');
     var lockedHtml = statusChangeAction ? '<div class="col-row locked"><span class="col-drag col-drag-disabled" aria-hidden="true">'+GRIP_ICON+'</span><input type="checkbox" checked disabled aria-label="'+statusChangeAction.label+'"> <span class="col-icon" aria-hidden="true">'+actionIconSvg(statusChangeAction.icon)+'</span><span class="col-name">'+statusChangeAction.label+'</span><span class="action-position-tag inline">Inline</span></div>' : '';
     var searchInput = document.getElementById('actionSearchInput');
@@ -3847,7 +3868,7 @@ button:focus-visible {
       // Only drawn when there's actually an overflow to separate from.
       var divider = (idx === nonLockedLimit && nonLockedLimit < nonLockedSelected.length) ?
         '<div class="action-divider"><span>Overflows to menu below</span></div>' : '';
-      return divider + '<label class="col-row" ondragover="onReorderDragOver(event,\'action\')" ondragleave="onReorderDragLeave(event)" ondrop="onReorderDrop(event,\'action\',\''+a.key+'\')">'+dragHandle+'<input type="checkbox"'+(checked?' checked':'')+(a.auto?' disabled':'')+' onchange="toggleActionSelected(\''+a.key+'\', this.checked)"> '+iconHtml+'<span class="col-name">'+a.label+'</span>'+autoTag+positionTag+'</label>';
+      return divider + '<label class="col-row" ondragover="onReorderDragOver(event,\'action\')" ondragleave="onReorderDragLeave(event)" ondrop="onReorderDrop(event,\'action\',\''+a.key+'\')">'+dragHandle+'<input type="checkbox"'+(checked?' checked':'')+(a.auto||a.locked?' disabled':'')+' onchange="toggleActionSelected(\''+a.key+'\', this.checked)"> '+iconHtml+'<span class="col-name">'+a.label+'</span>'+autoTag+positionTag+'</label>';
     }).join('') : '<p class="muted" style="padding:8px;">No matching actions</p>');
     var countEl = document.getElementById('actionSelectedCount');
     if(countEl) countEl.textContent = selectedActions.length + ' of ' + availableActionCount() + ' actions selected';
@@ -3952,29 +3973,30 @@ button:focus-visible {
 
   /* ---------- Encounter creation (per care setting) ---------- */
   var ENCOUNTER_TRIGGERS = [
-    { key:'checkIn', label:'Check-in' },
+    { key:'checkIn', label:'Check in' },
     { key:'bedAssignment', label:'Bed assignment' },
-    { key:'progressNote', label:'Progress note (status change)' }
+    { key:'progressNote', label:'Progress notes' }
   ];
   var AUTO_REMOVAL_TRIGGERS = [
     { key:'noDiagnosisCode', label:'No diagnosis code attached' },
     { key:'noEncounter', label:'No encounter attached' }
   ];
-  var DURATION_UNITS = ['minutes', 'hours'];
+  var DURATION_UNITS = ['hours', 'days'];
   var encounterConfigByCS = {};
   function encounterTriggerLabel(k){ var t = ENCOUNTER_TRIGGERS.find(function(x){ return x.key === k; }); return t ? t.label : k; }
   function encounterDefaultsFor(cs){
-    return { autoEncounter:false, triggers:[], visitCategory:'', assessments:[], rules:false, autoRemoveDuration:{ value:'', unit:'minutes' }, autoRemovalTriggers:[] };
+    return { triggers:[], visitCategory:'', assessments:[], rules:false, autoRemoveDuration:{ value:'', unit:'hours' }, autoRemovalTriggers:[] };
   }
   function allVisitCategories(){
     var out = [];
     flattenedCareSettings().forEach(function(s){ if(s.visitCategory && out.indexOf(s.visitCategory) === -1) out.push(s.visitCategory); });
     return out.sort();
   }
-  function allCheckInForms(){
-    var out = [];
-    flattenedCareSettings().forEach(function(s){ if(s.chiefComplaintForm && out.indexOf(s.chiefComplaintForm) === -1) out.push(s.chiefComplaintForm); });
-    return out.sort();
+  var PRELIMINARY_ASSESSMENT_FORMS = ['Chief complaints - Emergency', 'Chief complaints - In patient', 'Chief complaints - Outpatient', 'Triage assessment', 'Pain assessment'];
+  function allCheckInForms(){ return PRELIMINARY_ASSESSMENT_FORMS.slice(); }
+  var PRELIMINARY_COLUMN_KEY = 'chiefComplaints';
+  function hasPreliminaryAssessments(){
+    return selectedCareSettings.some(function(cs){ var c = encounterConfigByCS[cs]; return c && c.assessments && c.assessments.length; });
   }
   function syncEncounterConfigToCareSettings(){
     Object.keys(encounterConfigByCS).forEach(function(cs){ if(selectedCareSettings.indexOf(cs) === -1) delete encounterConfigByCS[cs]; });
@@ -3986,11 +4008,12 @@ button:focus-visible {
       var c = encounterConfigByCS[cs];
       c.triggers = (c.triggers || []).map(function(k){ return k === 'prepNote' ? 'progressNote' : k; });
       if(!c.autoRemovalTriggers) c.autoRemovalTriggers = [];
-      if(c.autoEncounter === undefined) c.autoEncounter = c.triggers.length > 0;
+      c.triggers = c.triggers.filter(function(k){ return k !== 'manual'; });
       if(!c.assessments) c.assessments = c.checkInForm ? [c.checkInForm] : [];
       if(c.rules === undefined) c.rules = c.autoRemovalTriggers.length > 0;
-      if(!c.autoRemoveDuration) c.autoRemoveDuration = c.durationEnabled && c.duration ? c.duration : { value:'', unit:'minutes' };
-      delete c.checkInForm; delete c.durationEnabled; delete c.duration;
+      if(!c.autoRemoveDuration) c.autoRemoveDuration = c.durationEnabled && c.duration ? c.duration : { value:'', unit:'hours' };
+      if(DURATION_UNITS.indexOf(c.autoRemoveDuration.unit) === -1) c.autoRemoveDuration.unit = 'hours';
+      delete c.checkInForm; delete c.durationEnabled; delete c.duration; delete c.autoEncounter;
     });
     renderEncounterCreation();
   }
@@ -3999,8 +4022,7 @@ button:focus-visible {
     var perCS = {};
     selectedCareSettings.forEach(function(cs){
       var c = JSON.parse(JSON.stringify(encounterConfigByCS[cs]));
-      if(!c.autoEncounter){ c.triggers = []; c.visitCategory = ''; c.assessments = []; }
-      if(!c.rules){ c.autoRemoveDuration = { value:'', unit:'minutes' }; c.autoRemovalTriggers = []; }
+      if(!c.rules){ c.autoRemoveDuration = { value:'', unit:'hours' }; c.autoRemovalTriggers = []; }
       perCS[cs] = c;
     });
     return { perCS:perCS };
@@ -4037,6 +4059,7 @@ button:focus-visible {
     list.sort(function(a, b){ return order.indexOf(a) - order.indexOf(b); });
     var el = encounterPickerIds(cs, kind);
     updateEncounterBox(cs, kind);
+    if(kind === 'Assessment') renderColumnLibrary();
     if(el.menu) el.menu.querySelectorAll('input[type=checkbox]').forEach(function(cb, n){ cb.checked = list.indexOf(order[n]) > -1; });
   }
   function updateEncounterBox(cs, kind){
@@ -4048,7 +4071,7 @@ button:focus-visible {
       var o = opts.find(function(x){ return x.key === k; });
       var label = o ? o.label : k;
       labels.push(label);
-      return '<span class="cs-tag">'+esc(label)+'<button type="button" class="cs-tag-remove" aria-label="Remove '+esc(label)+'" onclick="event.stopPropagation();toggleEncounterOption(\''+q+'\',\''+kind+'\',\''+esc(k)+'\',false);updateReadiness();">&times;</button></span>';
+      return '<span class="cs-tag"><span class="cs-tag-text" title="'+esc(label)+'">'+esc(label)+'</span><button type="button" class="cs-tag-remove" aria-label="Remove '+esc(label)+'" onclick="event.stopPropagation();toggleEncounterOption(\''+q+'\',\''+kind+'\',\''+esc(k)+'\',false);updateReadiness();">&times;</button></span>';
     });
     renderOverflowTagBox('encounter'+kind+'Btn'+i, 'encounter'+kind+'Popover'+i, tags, labels, '<span class="cs-tag-placeholder">Select…</span>', 2);
   }
@@ -4063,8 +4086,7 @@ button:focus-visible {
   }
   function setEncounterField(cs, field, value){
     var c = encounterConfigByCS[cs]; if(!c) return;
-    if(field === 'autoEncounter'){ c.autoEncounter = !!value; if(!value){ c.triggers = []; c.visitCategory = ''; c.assessments = []; } renderEncounterCreation(); updateReadiness(); return; }
-    if(field === 'rules'){ c.rules = !!value; if(!value){ c.autoRemoveDuration = { value:'', unit:'minutes' }; c.autoRemovalTriggers = []; } renderEncounterCreation(); updateReadiness(); return; }
+    if(field === 'rules'){ c.rules = !!value; if(!value){ c.autoRemoveDuration = { value:'', unit:'hours' }; c.autoRemovalTriggers = []; } renderEncounterCreation(); updateReadiness(); return; }
     if(field === 'durationValue') c.autoRemoveDuration.value = value;
     else if(field === 'durationUnit') c.autoRemoveDuration.unit = value;
     else c[field] = value;
@@ -4100,20 +4122,19 @@ button:focus-visible {
           return '<label class="switch-heading" style="display:inline-flex;align-items:center;gap:8px;"><input type="checkbox"'+(on ? ' checked' : '')+' onchange="setEncounterField(\''+q+'\',\''+field+'\',this.checked)"><span class="switch-track"></span><span class="switch-label">'+label+'</span></label>';
         };
         var grid = 'display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start;margin-top:12px;';
-        var autoBlock = c.autoEncounter ?
-          '<div style="'+grid+'">' +
-            '<div class="field"><label><span>Encounter triggers '+star+'</span></label>' + encounterPickerHtml(cs, 'Trigger', i, false) + '</div>' +
+        var autoBlock = '<div style="'+grid+'margin-top:0;">' +
+            '<div class="field"><label><span style="display:inline-flex;align-items:center;">Encounter creation triggers <span class="info-popover-wrap"><button type="button" class="info-popover-trigger" tabindex="0" aria-haspopup="true" aria-label="About encounter creation triggers" onclick="event.preventDefault();event.stopPropagation();toggleInfoPopover(this)"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14zm0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16z"/><path d="m8.93 6.588-2.29.287-.082.38.45.083c.294.07.352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 1.178-.252 1.465-.598l.088-.416c-.2.176-.492.246-.686.246-.275 0-.375-.193-.304-.533L8.93 6.588zM9 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0z"/></svg></button><span class="info-popover">Select the events that create an encounter automatically. The Encounters action is always available to add or view encounters.</span></span></span></label>' + encounterPickerHtml(cs, 'Trigger', i, false) + '</div>' +
             '<div class="field"><label><span>Visit category</span></label><select class="control'+(c.visitCategory ? '' : ' is-empty')+'" onchange="this.classList.toggle(\'is-empty\', !this.value);setEncounterField(\''+q+'\',\'visitCategory\',this.value)"><option value="">Select…</option>' +
               cats.map(function(v){ return '<option'+(c.visitCategory === v ? ' selected' : '')+'>'+esc(v)+'</option>'; }).join('') + '</select></div>' +
-            '<div class="field"><label><span>Preliminary assessments</span></label>' + encounterPickerHtml(cs, 'Assessment', i, false) + '</div>' +
-          '</div>' : '';
+            '<div class="field"><label><span style="display:inline-flex;align-items:center;">Preliminary assessments <span class="info-popover-wrap"><button type="button" class="info-popover-trigger" tabindex="0" aria-haspopup="true" aria-label="About preliminary assessments" onclick="event.preventDefault();event.stopPropagation();toggleInfoPopover(this)"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14zm0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16z"/><path d="m8.93 6.588-2.29.287-.082.38.45.083c.294.07.352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 1.178-.252 1.465-.598l.088-.416c-.2.176-.492.246-.686.246-.275 0-.375-.193-.304-.533L8.93 6.588zM9 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0z"/></svg></button><span class="info-popover">Forms shown whenever a patient is checked in through the trackerboard.</span></span></span></label>' + encounterPickerHtml(cs, 'Assessment', i, false) + '</div>' +
+          '</div>';
         var rulesBlock = c.rules ?
           '<div style="'+grid+'">' +
             '<div class="field"><label><span>Auto remove duration '+star+'</span></label><div class="bb-duration inline-pair"><input class="text" type="number" min="1" value="'+esc(c.autoRemoveDuration.value)+'" oninput="setEncounterField(\''+q+'\',\'durationValue\',this.value);updateReadiness();"><select class="control" onchange="setEncounterField(\''+q+'\',\'durationUnit\',this.value)">' +
               DURATION_UNITS.map(function(u){ return '<option'+(c.autoRemoveDuration.unit === u ? ' selected' : '')+'>'+u+'</option>'; }).join('') + '</select></div></div>' +
             '<div class="field"><label><span>Auto remove triggers '+star+'</span></label>' + encounterPickerHtml(cs, 'Removal', i, false) + '</div>' +
           '</div>' : '';
-        body = '<div class="status-card-body">' + sw('autoEncounter', c.autoEncounter, 'Automatic encounter creation') + autoBlock +
+        body = '<div class="status-card-body">' + autoBlock +
           '<hr style="border:0;border-top:1px solid var(--line, #e3e7ec);margin:18px 0;">' +
           sw('rules', c.rules, 'Context rules') + rulesBlock + '</div>';
       }
@@ -4121,7 +4142,7 @@ button:focus-visible {
     }).join('');
     selectedCareSettings.forEach(function(cs){ if(expandedEncounterCS === cs){
       var cc = encounterConfigByCS[cs];
-      if(cc.autoEncounter){ updateEncounterBox(cs, 'Trigger'); updateEncounterBox(cs, 'Assessment'); }
+      updateEncounterBox(cs, 'Trigger'); updateEncounterBox(cs, 'Assessment');
       if(cc.rules) updateEncounterBox(cs, 'Removal');
     } });
   }
@@ -4129,7 +4150,6 @@ button:focus-visible {
     var issues = [];
     selectedCareSettings.forEach(function(cs){
       var c = encounterConfigByCS[cs]; if(!c) return;
-      if(c.autoEncounter && !c.triggers.length) issues.push(esc(cs)+': choose at least one encounter trigger');
       if(c.rules && !(Number(c.autoRemoveDuration.value) > 0)) issues.push(esc(cs)+': enter an auto remove duration');
       if(c.rules && !c.autoRemovalTriggers.length) issues.push(esc(cs)+': choose at least one auto remove trigger');
     });
@@ -4304,7 +4324,7 @@ button:focus-visible {
       capabilities:{ type:'toggle', defaultValue:false } },
     { key:'surgeryType', label:'Surgery type', category:'OR', recommended:true,
       capabilities:{ type:'toggle', defaultValue:false } },
-    { key:'chiefComplaints', label:'Chief complaints', category:'ED', recommended:true },
+    { key:'chiefComplaints', label:'Preliminary assessments', category:'ED', recommended:true },
     { key:'triage', label:'Triage', category:'ED', recommended:true },
     { key:'diagnosis', label:'Diagnosis', category:'Clinical', recommended:true },
     { key:'currentMedication', label:'Current medication', category:'Clinical' }
@@ -4630,7 +4650,7 @@ button:focus-visible {
     var droppedColumns = selectedColumns.map(columnByKey).filter(function(c){ return c && c.settings && c.settings.length && !c.settings.some(function(s){ return remaining.indexOf(s) > -1; }); });
     droppedColumns.forEach(function(c){ items.push(c.label + ' column'); });
     var removedRec = careSettingRecord(removedValue);
-    if(encounterConfigByCS[removedValue] && (encounterConfigByCS[removedValue].autoEncounter || encounterConfigByCS[removedValue].rules)) items.push('Encounter creation settings for ' + removedValue);
+    if(encounterConfigByCS[removedValue] && (encounterConfigByCS[removedValue].rules || encounterConfigByCS[removedValue].triggers.length || encounterConfigByCS[removedValue].visitCategory || encounterConfigByCS[removedValue].assessments.length)) items.push('Encounter creation settings for ' + removedValue);
     if(removedRec && removedRec.groups && removedRec.groups.length) items.push(removedRec.groups.join(', ') + ' statuses');
     if(isMaternityCareSetting(removedValue) && !remaining.some(isMaternityCareSetting)){
       items.push('Add child action');
