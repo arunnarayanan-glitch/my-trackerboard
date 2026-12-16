@@ -1586,6 +1586,8 @@ th[aria-sort="ascending"] .sort-glyph, th[aria-sort="descending"] .sort-glyph{ c
 .drag-handle:active{ cursor:grabbing; }
 .col-capabilities{ flex:0 0 auto; display:flex; align-items:center; gap:12px; min-width:170px; justify-content:flex-end; white-space:nowrap; }
 .col-capabilities select.control.compact{ height:26px; font-size:var(--text-xs); padding:0 22px 0 8px; max-width:170px; }
+.col-capabilities select.triage-form{ -webkit-appearance:none; appearance:none; min-width:160px; padding-right:26px; background-color:var(--white); background-repeat:no-repeat; background-position:right 8px center; background-size:10px 10px; background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 16 16' fill='%236b7480'><path fill-rule='evenodd' d='M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z'/></svg>"); }
+.col-capabilities select.triage-form.is-empty{ color:var(--muted); }
 .col-cap-tag{ font-size:var(--text-xs); color:var(--muted-soft); border:1px dashed var(--line); border-radius:var(--chip-radius); padding:2px 7px; white-space:nowrap; }
 .action-position-tag{ flex:0 0 auto; font-size:var(--text-xs); font-style:italic; font-weight:400; text-transform:none; letter-spacing:normal; white-space:nowrap; color:#6b6b6b; }
 .action-position-tag.inline, .action-position-tag.menu{ background:transparent; color:#6b6b6b; }
@@ -1836,6 +1838,7 @@ th[aria-sort="ascending"] .sort-th, th[aria-sort="descending"] .sort-th{ font-we
 .card-head{ align-items:center; }
 .widget-card-label{ white-space:normal; overflow:visible; text-overflow:clip; line-height:1.25; overflow-wrap:anywhere; }
 .widget-card{ min-height:56px; }
+.widget-card .info-popover{ width:200px; min-width:0; white-space:normal; line-height:1.3; }
 .issue-link, .section-state{ display:inline-flex; align-items:center; align-self:center; line-height:1; }
 .issues-view{ line-height:1.2; }
 input:focus-visible,
@@ -1999,29 +2002,6 @@ button:focus-visible {
       </div>
     </div>
 
-    <div class="card collapsed" id="sec-widgets" data-section-key="widgets">
-      <div class="card-head">
-        <h2 class="card-title"><button type="button" class="card-toggle" onclick="toggleCardSection(this)" aria-expanded="false" aria-controls="sec-widgets-body" aria-label="Toggle widgets section"><span class="card-chevron"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" class="ic-chevron"><path fill-rule="evenodd" d="M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z"/></svg></span></button> Widgets</h2>
-        <span style="display:flex;align-items:center;gap:10px;"><span class="muted" id="widgetSelectedCount" style="white-space:nowrap;display:none;"></span><span class="issue-link" id="issueLink-widgets"></span><span class="section-state" id="cardState-widgets"></span></span>
-      </div>
-      <div class="inline-issues" id="widgetsInlineIssues" style="display:none;"></div>
-      <div class="card-body" id="sec-widgets-body">
-
-        <div class="subsection" style="margin-top:0;padding-top:0;border-top:0;">
-          <p class="field-error" id="widgetLimitError" style="display:none;">Only 4 widgets can be shown at once. Remove one before adding another.</p>
-          <div class="widget-card-grid" id="widgetLibraryList"></div>
-        </div>
-
-        <div class="subsection">
-          <h4><label class="switch-heading"><input type="checkbox" id="sidePanelEnabled" onchange="toggleSidePanelSection(this.checked)"><span class="switch-track"></span><span class="switch-label">Side panel</span></label></h4>
-          <div class="widget-body" id="sidePanelBody" style="display:none;">
-            <div class="col-unified-list" id="sidePanelSectionList"></div>
-          </div>
-        </div>
-
-      </div>
-    </div>
-
     <div class="card collapsed" id="sec-table" data-section-key="table">
       <div class="card-head">
         <h2 class="card-title"><button type="button" class="card-toggle" onclick="toggleCardSection(this)" aria-expanded="false" aria-controls="sec-table-body" aria-label="Toggle patient table section"><span class="card-chevron"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" class="ic-chevron"><path fill-rule="evenodd" d="M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z"/></svg></span></button> Patient table</h2>
@@ -2073,6 +2053,29 @@ button:focus-visible {
             <div class="picker" style="width:50%;min-width:260px;"><div class="picker-input" style="display:block;position:relative;"><div class="cs-tag-box" id="filterColumnFilterBtn" role="button" aria-label="Filter columns" aria-labelledby="filterColumnFilterBtn" tabindex="0" aria-haspopup="true" aria-expanded="false" onclick="toggleFilterPicker('filterColumn')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleFilterPicker('filterColumn');}"></div><span class="cs-tag-box-caret" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path fill-rule="evenodd" d="M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z"/></svg></span></div><div class="picker-menu" id="filterColumnFilterMenu"></div><div class="cs-tag-overflow-popover" id="filterColumnOverflowPopover"></div></div>
             <p class="help" id="filterColumnLimitNote" style="margin:6px 0 0;"></p>
             <p class="help" id="filterColumnWarning" style="display:none;color:var(--warn);">Pick at least one column to filter by, or turn filters off.</p>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <div class="card collapsed" id="sec-widgets" data-section-key="widgets">
+      <div class="card-head">
+        <h2 class="card-title"><button type="button" class="card-toggle" onclick="toggleCardSection(this)" aria-expanded="false" aria-controls="sec-widgets-body" aria-label="Toggle widgets section"><span class="card-chevron"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" class="ic-chevron"><path fill-rule="evenodd" d="M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z"/></svg></span></button> Widgets</h2>
+        <span style="display:flex;align-items:center;gap:10px;"><span class="muted" id="widgetSelectedCount" style="white-space:nowrap;display:none;"></span><span class="issue-link" id="issueLink-widgets"></span><span class="section-state" id="cardState-widgets"></span></span>
+      </div>
+      <div class="inline-issues" id="widgetsInlineIssues" style="display:none;"></div>
+      <div class="card-body" id="sec-widgets-body">
+
+        <div class="subsection" style="margin-top:0;padding-top:0;border-top:0;">
+          <p class="field-error" id="widgetLimitError" style="display:none;">Only 4 widgets can be shown at once. Remove one before adding another.</p>
+          <div class="widget-card-grid" id="widgetLibraryList"></div>
+        </div>
+
+        <div class="subsection">
+          <h4><label class="switch-heading"><input type="checkbox" id="sidePanelEnabled" onchange="toggleSidePanelSection(this.checked)"><span class="switch-track"></span><span class="switch-label">Side panel</span></label></h4>
+          <div class="widget-body" id="sidePanelBody" style="display:none;">
+            <div class="col-unified-list" id="sidePanelSectionList"></div>
           </div>
         </div>
 
@@ -2271,6 +2274,7 @@ button:focus-visible {
     renderStatusList();
     selectedColumns = data && data.columns ? data.columns.slice() : recommendedColumnKeys();
     columnCapabilities = data && data.columnCapabilities ? JSON.parse(JSON.stringify(data.columnCapabilities)) : {};
+    triageForm = data && data.triageForm || '';
     columnSubOptions = data && data.columnSubOptions ? JSON.parse(JSON.stringify(data.columnSubOptions)) : {};
     document.getElementById('columnSearchInput').value = '';
     document.getElementById('inlineColumnLimit').value = data && data.inlineColumnLimit ? data.inlineColumnLimit : 5;
@@ -2424,7 +2428,6 @@ button:focus-visible {
     if(t.statuses){
       if(t.statuses.length < 3) issues.push('at least one status besides Starting and Completion');
       var lastSt = t.statuses[t.statuses.length-1];
-      if(lastSt && !lastSt.completionForm) issues.push('a completion form');
       var startId = t.statuses.length ? t.statuses[0].id : null;
       var reachable = {};
       if(startId) reachable[startId] = true;
@@ -2446,7 +2449,7 @@ button:focus-visible {
       careSettings: selectedCareSettings.slice(),
       statuses: JSON.parse(JSON.stringify(STATUSES)).map(function(st, i, arr){ var isLast = i === arr.length-1; if(!isLast){ delete st.completionForm; delete st.showCompletedInfo; delete st.completionActionName; } if(isLast || !boardHasMaternity()) delete st.linkedMove; if(!transferIsOn()) delete st.allowTransfer; else st.allowTransfer = st.allowTransfer !== false; return st; }),
       widgets: { widgets: selectedWidgets.slice(), sidePanelEnabled: sidePanelEnabled, sidePanelSections: selectedSidePanelSections.slice() },
-      columns: selectedColumns.slice(),      columnCapabilities: JSON.parse(JSON.stringify(columnCapabilities)),
+      columns: selectedColumns.slice(),      triageForm: selectedColumns.indexOf('triage') > -1 ? triageForm : '',      columnCapabilities: JSON.parse(JSON.stringify(columnCapabilities)),
       columnSubOptions: JSON.parse(JSON.stringify(columnSubOptions)),
       inlineColumnLimit: parseInt((document.getElementById('inlineColumnLimit')||{}).value, 10) || 5,
       filters: { enabled: filtersSectionEnabled, columns: filterColumnKeys.slice() },
@@ -2790,11 +2793,6 @@ button:focus-visible {
     wfExtra += reviewRow('Show completed patient info', reviewOnOff(!!last.showCompletedInfo));
     out += reviewSection('Statuses', sts.length+' statuses', wf + '<div class="rv-rows">'+wfExtra+'</div>', true);
 
-    var wKeys = (record.widgets && record.widgets.widgets) || [];
-    var wLabels = wKeys.map(function(k){ var w = widgetByKey(k); return w ? w.label : k; });
-    var spOn = !!(record.widgets && record.widgets.sidePanelEnabled);
-    var spLabels = ((record.widgets && record.widgets.sidePanelSections) || []).map(function(k){ var x = sidePanelSectionByKey(k); return x ? x.label : k; });
-    out += reviewSection('Widgets and side panel', wKeys.length+' of '+WIDGET_SLOT_LIMIT, reviewRow('Shown on the board', reviewTags(wLabels)) + reviewRow('Side panel', reviewOnOff(spOn) + (spOn ? reviewTags(spLabels) : '')));
 
     var colLimit = record.inlineColumnLimit || 5;
     var colLabels = (record.columns || []).map(function(k){ var c = columnByKey(k); return c ? c.label : k; });
@@ -2815,6 +2813,12 @@ button:focus-visible {
       reviewRow('Signals', reviewOnOff(sigOn) + (sigOn ? reviewTags(sigLabels) : '')) +
       reviewRow('Filters', reviewOnOff(!!flt.enabled) + (flt.enabled ? reviewTags(fltLabels) : '')), true);
     var bb = record.boardBehavior || {};
+    var wKeys = (record.widgets && record.widgets.widgets) || [];
+    var wLabels = wKeys.map(function(k){ var w = widgetByKey(k); return w ? w.label : k; });
+    var spOn = !!(record.widgets && record.widgets.sidePanelEnabled);
+    var spLabels = ((record.widgets && record.widgets.sidePanelSections) || []).map(function(k){ var x = sidePanelSectionByKey(k); return x ? x.label : k; });
+    out += reviewSection('Widgets and side panel', wKeys.length+' of '+WIDGET_SLOT_LIMIT, reviewRow('Shown on the board', reviewTags(wLabels)) + reviewRow('Side panel', reviewOnOff(spOn) + (spOn ? reviewTags(spLabels) : '')));
+
     out += reviewSection('Board behavior', '', '<div class="rv-rows">'+
       reviewRow('Preference cards', reviewOnOff(!!bb.preferenceCard))+'</div>');
 
@@ -3426,15 +3430,17 @@ button:focus-visible {
     return '<div class="widget-card'+(checked?' selected':'')+(atLimit?' disabled':'')+'" data-key="'+w.key+'"'+
       ' onclick="'+(atLimit?'':'toggleWidgetCard(\''+w.key+'\')')+'"'+dropAttrs+'>'+grip+
       '<input type="radio" name="widgetCard_'+w.key+'" aria-label="'+w.label+'"'+(checked?' checked':'')+(atLimit?' disabled':'')+' onclick="event.stopPropagation();'+(atLimit?'':'toggleWidgetCard(\''+w.key+'\')')+'">'+
-      '<span class="widget-card-label">'+w.label+'</span>'+badge+
+      '<span class="widget-card-label">'+w.label+(w.key === 'totalByTriage' ? '<span class="info-popover-wrap"><button type="button" class="info-popover-trigger" tabindex="0" aria-haspopup="true" aria-label="About this widget" onclick="event.stopPropagation();toggleInfoPopover(this)"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14zm0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16z"/><path d="m8.93 6.588-2.29.287-.082.38.45.083c.294.07.352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 1.178-.252 1.465-.598l.088-.416c-.2.176-.492.246-.686.246-.275 0-.375-.193-.304-.533L8.93 6.588zM9 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0z"/></svg></button><span class="info-popover right" onclick="event.stopPropagation()">Available because the triage column is selected</span></span>' : '')+'</span>'+badge+
       '</div>';
   }
   function renderWidgetLibrary(){
     var list = document.getElementById('widgetLibraryList');
     if(!list) return;
     var before = widgetRects(list);
+    var triageOn = selectedColumns.indexOf('triage') > -1;
+    if(!triageOn) selectedWidgets = selectedWidgets.filter(function(k){ return k !== 'totalByTriage'; });
     var ordered = selectedWidgets.map(function(k){ return widgetByKey(k); }).filter(Boolean)
-      .concat(WIDGET_LIBRARY.filter(function(w){ return selectedWidgets.indexOf(w.key) === -1; }));
+      .concat(WIDGET_LIBRARY.filter(function(w){ return selectedWidgets.indexOf(w.key) === -1 && (triageOn || w.key !== 'totalByTriage'); }));
     list.innerHTML = ordered.map(function(w){ return widgetCardHtml(w, selectedWidgets.indexOf(w.key)); }).join('');
     flipWidgetCards(list, before);
     var countEl = document.getElementById('widgetSelectedCount');
@@ -3697,12 +3703,13 @@ button:focus-visible {
         '<div class="action-divider"><span>Moves to level 2 below (shown when the row is expanded)</span></div>' : '';
       // Capability zone only renders once the column is checked on — an unchecked Provider/Nurse
       // row shows no Single/Multi choice to make, since there's nothing yet to configure.
-      var capZone = checked ? columnCapabilityZoneHtml(c) : '<span class="col-capabilities"></span>';
+      var capZone = checked && c.key === 'triage' ? ('<span class="col-capabilities"><select class="control compact triage-form'+(triageForm ? '' : ' is-empty')+'" aria-label="Triage form" onclick="event.stopPropagation();" onchange="event.stopPropagation();setTriageForm(this.value)"><option value="">Select form</option>'+TRIAGE_FORMS.map(function(f){ return '<option'+(triageForm===f?' selected':'')+'>'+f+'</option>'; }).join('')+'</select>'+infoPopoverHtml('About the triage form', 'The form that opens from the Triage column.', true)+'</span>') : checked ? columnCapabilityZoneHtml(c) : '<span class="col-capabilities"></span>';
       return divider + '<label class="col-row" ondragover="onReorderDragOver(event,\'column\')" ondragleave="onReorderDragLeave(event)" ondrop="onReorderDrop(event,\'column\',\''+c.key+'\')">'+dragHandle+'<input type="checkbox"'+(checked?' checked':'')+(isXfer||(paOn && c.key === PRELIMINARY_COLUMN_KEY)?' disabled':'')+' onchange="toggleColumnSelected(\''+c.key+'\', this.checked)"> <span class="col-name">'+c.label+'</span>'+capZone+positionTag+'</label>';
     }).join('') : '<p class="muted" style="padding:8px;">No matching columns</p>';
 
     list.innerHTML = lockedHtml + rowsHtml;
     renderFilterColumnSelect();
+    if(typeof renderWidgetLibrary === 'function') renderWidgetLibrary();
     var countEl = document.getElementById('columnSelectedCount');
     var totalForLimit = level1ColumnCount();
     var totalSelected = LOCKED_COLUMN_KEYS.length + selectedColumns.length;
@@ -3987,8 +3994,9 @@ button:focus-visible {
   function encounterDefaultsFor(cs){
     return { triggers:[], visitCategory:'', assessments:[], rules:false, autoRemoveDuration:{ value:'', unit:'hours' }, autoRemovalTriggers:[] };
   }
+  var SYSTEM_VISIT_CATEGORIES = ['Emergency', 'Follow-up', 'New patient', 'Procedure', 'Routine', 'Urgent'];
   function allVisitCategories(){
-    var out = [];
+    var out = SYSTEM_VISIT_CATEGORIES.slice();
     flattenedCareSettings().forEach(function(s){ if(s.visitCategory && out.indexOf(s.visitCategory) === -1) out.push(s.visitCategory); });
     return out.sort();
   }
@@ -4340,6 +4348,9 @@ button:focus-visible {
   // (type:'toggle', true = Multiselect on). Only columns with a capabilities definition appear
   // here.
   var columnCapabilities = {};
+  var TRIAGE_FORMS = ['MEWS-PEWS form', 'ESI triage form', 'Manchester triage form'];
+  var triageForm = '';
+  function setTriageForm(v){ triageForm = v; renderColumnLibrary(); }
   // columnSubOptions: colKey -> { subKey: boolean } for a toggle's dependent sub-option (e.g.
   // provider -> { primarySecondary:true }). Cleared whenever its parent Multiselect goes off
   // or the column is unchecked, so a hidden sub-option can never stay silently on.
@@ -4459,6 +4470,7 @@ button:focus-visible {
       // Capability choices (if any) get a clean slate if the column is checked back on later.
       delete columnCapabilities[key];
       delete columnSubOptions[key];
+      if(key === 'triage') triageForm = '';
     }
     renderColumnLibrary();
     updateReadiness();
@@ -4770,8 +4782,8 @@ button:focus-visible {
     { key:'caresetting', label:'Basic information' },
     { key:'caresettings', label:'Care settings' },
     { key:'workflow', label:'Statuses' },
-    { key:'widgets', label:'Widgets' },
     { key:'table', label:'Patient table' },
+    { key:'widgets', label:'Widgets' },
     { key:'boardbehavior', label:'Board behavior' }
   ];
 
@@ -5027,7 +5039,6 @@ button:focus-visible {
     });
     if(STATUSES.length >= 2){
       var last = STATUSES[STATUSES.length-1];
-      if(!last.completionForm) add(last.id, 'field', 'Completion form is missing. Select the form staff fill in on completion.');
     }
     STATUSES.forEach(function(st){
       if(!st.enableTimer) return;
@@ -5312,11 +5323,11 @@ button:focus-visible {
     var completionHtml = '';
     if(isComplete){
       function attr(v){ return String(v == null ? '' : v).replace(/&/g,'&amp;').replace(/"/g,'&quot;'); }
-      var formOpts = '<option value="">Choose a form</option>' + COMPLETION_FORMS.map(function(f){ return '<option'+(s.completionForm===f?' selected':'')+'>'+f+'</option>'; }).join('');
+      var formOpts = '<option value="">None</option>' + COMPLETION_FORMS.map(function(f){ return '<option'+(s.completionForm===f?' selected':'')+'>'+f+'</option>'; }).join('');
       completionHtml = '<div class="subsection">'+
           '<h4>Completion settings</h4>'+
           '<div style="display:flex;flex-wrap:nowrap;gap:16px;align-items:flex-end;">'+
-            '<div class="field full" style="flex:1 1 0;min-width:0;margin-top:0;"><label for="completionFormSelect_'+s.id+'"><span>Completion form <span style="color:var(--bad)">*</span> '+infoPopoverHtml('About the completion form', 'The form staff fill in before completing a patient.')+'</span></label>'+
+            '<div class="field full" style="flex:1 1 0;min-width:0;margin-top:0;"><label for="completionFormSelect_'+s.id+'"><span>Completion form '+infoPopoverHtml('About the completion form', 'Optional. The form staff can fill in when completing a patient.')+'</span></label>'+
               '<select class="control" id="completionFormSelect_'+s.id+'" onchange="setCompletionForm(\''+s.id+'\', this.value)">'+formOpts+'</select></div>'+
             '<div class="field full" style="flex:1 1 0;min-width:0;margin-top:0;"><label for="completionActionInput_'+s.id+'"><span>Completion action name '+infoPopoverHtml('About the action name', 'The label staff see in the Status change list.')+'</span></label>'+
               '<input class="text" id="completionActionInput_'+s.id+'" type="text" value="'+attr(s.completionActionName)+'" onchange="setCompletionActionName(\''+s.id+'\', this.value)"></div>'+
@@ -5348,7 +5359,7 @@ button:focus-visible {
           : '') +
         '</div>'+
         '<div>'+
-          '<label class="switch-heading"><input type="checkbox"'+(s.allowExit?' checked':'')+' onchange="toggleAllowExit(\''+s.id+'\', this.checked)"><span class="switch-track"></span><span class="switch-label">Allow left without treatment</span></label>'+
+          '<label class="switch-heading"><input type="checkbox"'+(s.allowExit?' checked':'')+' onchange="toggleAllowExit(\''+s.id+'\', this.checked)"><span class="switch-track"></span><span class="switch-label">Allow left without treatment</span></label> '+infoPopoverHtml('About left without treatment', 'Remove a patient who leaves without treatment or misses a scheduled appointment.')+
         '</div>'+
       '</div>'+
       (isComplete ? '' : linkedMoveFieldHtml(s))+
